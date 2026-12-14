@@ -10,6 +10,13 @@ const statementProperties = ["name", "type", "version", "content", "email", "che
 const statementInputs = ["name", "app", "lang", "date", "dateUpdate", "userNumber", "userBlockingPoints", "userTestDescription", "plan", "compliantStateComment", "derogation", "exemption", "nonCompliantComment"];
 var langStatement = {};
 
+// Official accessibility links that must open in a new tab (FR and EN)
+const PLAN_TARGET_LINKS = [
+    "https://oran.ge/accessibilite-schema",
+    "https://oran.ge/accessibilite-plan",
+    "https://oran.ge/accessibility-schema",
+    "https://oran.ge/accessibility-plan"
+];
 
 /**
  * Charge le fichier de langue et exécute un callback
@@ -1569,7 +1576,7 @@ const exportStatementXML = function (statementResult) {
     xmlStatement += 'DIGITAL ACCESSIBILITY PLAN\n';
     xmlStatement += 'Plan: Paragraph for the digital accessibility plan. This is CDATA-protected, please add properly formatted HTML. \n';
     xmlStatement += '-->\n';
-    xmlStatement += '<plan>\n<![CDATA[' + md.render(dataVallydette.statement.plan) + ']]>\n</plan>\n\n';
+    xmlStatement += '<plan>\n<![CDATA[' + renderPlan(dataVallydette.statement.plan) + ']]>\n</plan>\n\n';
 
     xmlStatement += '<!--\n';
     xmlStatement += 'REFERENTIAL USED\n';
@@ -1816,7 +1823,7 @@ const exportStatementHTML = function (statementResult) {
             <div class="row">
                 <div class="col-lg-12">
 					<h2 class="h4 mt-4">${langStatement.statementTemplate.contextHeading}</h2>
-					${md.render(dataVallydette.statement.plan)}
+					${renderPlan(dataVallydette.statement.plan)}
             	</div>
             </div>
         </div>
@@ -2148,3 +2155,34 @@ const adaptPlan = function () {
         dataVallydette.statement.app
     );
 }
+
+/**
+ * Render the plan markdown to HTML.
+ * Only the two official accessibility links (scheme and action plan)
+ * get target="_blank". Other links are left untouched.
+ * @param {string} text - plan markdown
+ * @returns {string} rendered HTML
+ */
+const renderPlan = function (text) {
+    var mdPlan = window.markdownit();
+
+    // Keep a reference to the default renderer (fallback if no custom rule exists)
+    var defaultLinkOpen = mdPlan.renderer.rules.link_open ||
+        function (tokens, idx, options, env, self) {
+            return self.renderToken(tokens, idx, options);
+        };
+
+    mdPlan.renderer.rules.link_open = function (tokens, idx, options, env, self) {
+        var href = tokens[idx].attrGet("href") || "";
+
+        // Match the official FR and EN links (exact URLs)
+        if (PLAN_TARGET_LINKS.indexOf(href) !== -1) {
+            tokens[idx].attrSet("target", "_blank");
+            tokens[idx].attrSet("rel", "noopener noreferrer");
+        }
+
+        return defaultLinkOpen(tokens, idx, options, env, self);
+    };
+
+    return mdPlan.render(text);
+};
